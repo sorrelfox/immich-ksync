@@ -21,14 +21,15 @@ and your backup tool all see them, because they are just files. The app renders 
 no thumbnails, no gallery, no previews. It is a sync daemon with a menu and a settings
 window.
 
-Built against the stock Immich API, so it works with any unmodified server. Written
-against the 3.2 API surface, with a fallback for older servers.
+Built against the stock Immich API, so it works with any unmodified server. Tested
+against Immich 3.4 and the current development branch, with a fallback for servers older
+than 3.2.
 
 > This is an independent client. It is not affiliated with or endorsed by the Immich
 > project.
 
-This is the KDE counterpart of [Immich Sync for macOS](https://github.com/sorrelfox/immich-sync),
-and the two are deliberately compatible on disk: the same sync folder can be moved
+This is the KDE counterpart of Immich Sync for macOS, and the two are deliberately
+compatible on disk: the same sync folder can be moved
 between a Mac and a Linux machine and neither will treat the other's albums as new.
 
 ## What it does
@@ -266,11 +267,15 @@ make test                                     # hermetic: unit + interface, noth
 make test-live IMMICH_TEST_SERVER=http://localhost:2283 IMMICH_TEST_API_KEY=…
 ./tools/run-tls-test-server.sh & make test-tls # mutual TLS, against a throwaway server
 make snapshots                                # render the settings tabs to PNGs
-make e2e                                      # drive the real app on the live desktop
 ```
 
 The hermetic suites need nothing but the build dependencies; the live ones skip
 themselves unless their environment variables are set.
+
+Any Immich server works for the live suite, and a throwaway one from the
+[official Docker Compose setup](https://docs.immich.app/install/docker-compose) is the
+easiest: create an admin account, then an API key with the nine permissions above plus
+`album.delete`, which the suite uses to clean up after itself.
 
 The live suite walks the whole matrix against a real server: download, upload, local
 delete, remote removal, both rename directions, album creation, cross-album
@@ -288,6 +293,12 @@ that demands a client certificate. It is the only test that proves a certificate
 the wire rather than merely that the app decided to send one, and it also proves the
 opposite direction: that an unanchored server certificate is still rejected, and that the
 anchor does not apply to any host but the configured one.
+
+## History
+
+ImmichKSync was originally written by a friend of mine, who handed the project over to
+me when he no longer wanted to maintain it. I maintain it from here on, and keep it in
+step with new Immich releases.
 
 ## Contributing
 
