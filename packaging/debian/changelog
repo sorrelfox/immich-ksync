@@ -1,0 +1,11 @@
+immichksync (1.0.1-1) unstable; urgency=medium
+
+  * "Restore Files from Immich" now fetches the held files back on the next
+    sync instead of at the hourly rescan.
+  * Fix a second network connection inheriting the first one's TLS client
+    certificate settings and pooled connections.
+  * Fix the application icons not being installed.
+  * Tested against Immich 3.4 and the current development branch.
+  * First Debian and Ubuntu packages.
+
+ -- sorrelfox <348316453+sorrelfox@users.noreply.github.com>  Fri, 04 Dec 2026 12:00:00 -0500

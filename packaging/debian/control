@@ -1,0 +1,40 @@
+Source: immichksync
+Section: graphics
+Priority: optional
+Maintainer: sorrelfox <348316453+sorrelfox@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake (>= 3.23),
+               ninja-build,
+               extra-cmake-modules (>= 6.0),
+               qt6-base-dev (>= 6.5),
+               libkf6coreaddons-dev,
+               libkf6config-dev,
+               libkf6configwidgets-dev,
+               libkf6i18n-dev,
+               libkf6notifications-dev,
+               libkf6statusnotifieritem-dev,
+               libkf6dbusaddons-dev,
+               libkf6kio-dev,
+               libkf6windowsystem-dev,
+               libkf6iconthemes-dev,
+               libsqlite3-dev
+Standards-Version: 4.7.0
+Homepage: https://github.com/sorrelfox/immich-ksync
+Rules-Requires-Root: no
+
+Package: immichksync
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, qt6-qpa-plugins
+Recommends: kwallet6 | gnome-keyring, qt6-wayland
+Description: Your Immich albums, as ordinary folders on your desktop
+ A native KDE system-tray agent that keeps a folder on your computer and your
+ Immich albums in continuous two-way agreement.
+ .
+ Every album you own becomes a real folder full of real files. Dolphin,
+ digiKam, rsync and your backup tool all see them, because they are just
+ files. The app renders nothing: it is a sync daemon with a menu and a
+ settings window.
+ .
+ Nothing is ever destroyed locally, and no asset is ever removed from your
+ Immich library. The strongest action in either direction is "remove from
+ album" or "move to a trash folder you control".

@@ -38,6 +38,16 @@
   </provides>
 
   <releases>
+    <release version="1.0.1" date="2026-12-04">
+      <description>
+        <ul>
+          <li>"Restore Files from Immich" now fetches the held files back on the next sync instead of at the hourly rescan.</li>
+          <li>A second network connection no longer inherits the first one's TLS client certificate settings.</li>
+          <li>The application icons are installed correctly.</li>
+          <li>Tested against Immich 3.4 and the current development branch.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.0.0" date="2026-08-31"/>
   </releases>
 

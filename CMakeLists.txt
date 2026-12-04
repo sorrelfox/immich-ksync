@@ -6,7 +6,7 @@
 
 cmake_minimum_required(VERSION 3.23)
 
-project(ImmichKSync VERSION 1.0.0 LANGUAGES CXX)
+project(ImmichKSync VERSION 1.0.1 LANGUAGES CXX)
 
 set(IMMICHKSYNC_APPID "com.sorrelfox.immichksync")
 set(IMMICHKSYNC_BINARY "immichksync")
@@ -28,6 +28,11 @@ include(GNUInstallDirs)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Network DBus Concurrent Test)
 find_package(SQLite3 REQUIRED)
+# Recent CMake names the imported target SQLite3::SQLite3. Older releases, including
+# the ones Debian 13 and Ubuntu 26.04 ship, only provide SQLite::SQLite3.
+if(NOT TARGET SQLite3::SQLite3 AND TARGET SQLite::SQLite3)
+    add_library(SQLite3::SQLite3 ALIAS SQLite::SQLite3)
+endif()
 find_package(KF6 6.0 REQUIRED COMPONENTS
     CoreAddons Config ConfigWidgets I18n Notifications
     StatusNotifierItem DBusAddons KIO WindowSystem IconThemes)

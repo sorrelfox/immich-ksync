@@ -101,9 +101,23 @@ The system tray is the whole interface: a status line, then **Resume**/**Pause**
 
 ### From a package
 
-An RPM spec, a Flatpak manifest and an AppImage recipe live in [`packaging/`](packaging/).
-The native package is the one to prefer: the Flatpak sandbox needs broad filesystem
-access for an arbitrary sync folder, and cannot see a drive mounted outside the portal.
+Each [release](https://github.com/sorrelfox/immich-ksync/releases/latest) has packages for
+Kubuntu and Ubuntu 26.04 LTS (the same package installs on 26.10), Debian 13, and Fedora
+KDE 44 and 45. Install the one for your system with its package manager, so its
+dependencies come along:
+
+```bash
+sudo apt install ./immichksync_1.0.1_ubuntu-26.04_amd64.deb   # Kubuntu / Ubuntu 26.04, 26.10
+sudo apt install ./immichksync_1.0.1_debian-13_amd64.deb      # Debian 13
+sudo dnf install ./immichksync-1.0.1-1.fc45.x86_64.rpm        # Fedora 45 KDE
+```
+
+The packaging itself lives in [`packaging/`](packaging/): `build-deb.sh` and
+`build-rpm.sh` build a package for the system they run on, and the release workflow runs
+them on each supported distribution. A Flatpak manifest and an AppImage recipe are there
+too, but the native package is the one to prefer: the Flatpak sandbox needs broad
+filesystem access for an arbitrary sync folder, and cannot see a drive mounted outside
+the portal.
 
 ### From source
 

@@ -12,6 +12,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <sys/statfs.h>
+
 using namespace immichksync;
 
 namespace {
@@ -337,6 +339,23 @@ private Q_SLOTS:
 
     void saysNothingAboutAnOrdinaryFolder()
     {
+        // Package builds often run in a container whose /tmp is itself an overlay, and
+        // the warning is then correct. That says nothing about the code, only about
+        // where the temporary folder landed.
+        struct statfs info{};
+        if (statfs(QFile::encodeName(m_directory->path()).constData(), &info) == 0) {
+            switch (static_cast<unsigned long>(info.f_type)) {
+            case 0x794C7630: // overlayfs
+            case 0x65735546: // FUSE
+            case 0x6969:     // NFS
+            case 0x517B:     // SMB
+            case 0xFF534D42: // CIFS
+                QSKIP("The temporary folder is not on ordinary storage here; set TMPDIR "
+                      "to a local disk to run this test.");
+            default:
+                break;
+            }
+        }
         QVERIFY(RootFolderAccess::locationWarning(m_directory->path()).isEmpty());
     }
 

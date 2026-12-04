@@ -5,7 +5,7 @@
 # almost empty.
 
 Name:           immichksync
-Version:        1.0.0
+Version:        1.0.1
 Release:        1%{?dist}
 Summary:        Your Immich albums, as ordinary folders on your desktop
 
@@ -17,6 +17,7 @@ BuildRequires:  cmake >= 3.23
 BuildRequires:  ninja-build
 BuildRequires:  gcc-c++
 BuildRequires:  extra-cmake-modules
+BuildRequires:  kf6-rpm-macros
 BuildRequires:  cmake(Qt6Core)
 BuildRequires:  cmake(Qt6Gui)
 BuildRequires:  cmake(Qt6Widgets)
@@ -54,7 +55,8 @@ library. The strongest action in either direction is "remove from album" or "mov
 trash folder you control".
 
 %prep
-%autosetup -n %{name}-%{version}
+# GitHub names the archive's top folder after the repository, not the package.
+%autosetup -n immich-ksync-%{version}
 
 %build
 %cmake_kf6
@@ -79,5 +81,13 @@ export QT_QPA_PLATFORM=offscreen
 %{_datadir}/icons/hicolor/*/apps/com.sorrelfox.immichksync.*
 
 %changelog
-* Mon Aug 31 2026 sorrelfox <noreply@example.com> - 1.0.0-1
+* Fri Dec 04 2026 sorrelfox <348316453+sorrelfox@users.noreply.github.com> - 1.0.1-1
+- "Restore Files from Immich" now fetches the held files back on the next sync
+  instead of at the hourly rescan.
+- Fix a second network connection inheriting the first one's TLS client
+  certificate settings and pooled connections.
+- Fix the application icons not being installed.
+- Tested against Immich 3.4 and the current development branch.
+
+* Mon Aug 31 2026 sorrelfox <348316453+sorrelfox@users.noreply.github.com> - 1.0.0-1
 - First release.

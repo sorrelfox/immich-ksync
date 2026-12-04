@@ -1,0 +1,145 @@
+name: Release
+
+# Pushing a tag such as v1.0.1 builds the packages on each supported distribution,
+# installs every one of them on the release it was built for, and only then publishes
+# a GitHub release with them attached.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  deb:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debian 13
+            image: debian:13
+            suffix: ~deb13
+            asset: debian-13
+          - name: Ubuntu 26.04 LTS (Kubuntu)
+            image: ubuntu:26.04
+            suffix: ~ubuntu26.04
+            asset: ubuntu-26.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install packaging tools
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends dpkg-dev debhelper git ca-certificates
+
+      - uses: actions/checkout@v5
+
+      - name: Build
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ./packaging/build-deb.sh '${{ matrix.suffix }}'
+
+      - name: Install it and check it runs
+        run: |
+          apt-get install -y ./dist/*.deb
+          QT_QPA_PLATFORM=offscreen immichksync --version
+
+      - name: Name it for the release
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir out
+          cp dist/*.deb "out/immichksync_${version}_${{ matrix.asset }}_amd64.deb"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: out/*.deb
+          if-no-files-found: error
+
+  rpm:
+    name: Fedora ${{ matrix.release }}
+    runs-on: ubuntu-latest
+    container: fedora:${{ matrix.release }}
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['44', '45']
+    steps:
+      - name: Install packaging tools
+        run: dnf install -y rpm-build git
+
+      - uses: actions/checkout@v5
+
+      - name: Build
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ./packaging/build-rpm.sh
+
+      - name: Install it and check it runs
+        run: |
+          dnf install -y ./dist/*.rpm
+          QT_QPA_PLATFORM=offscreen immichksync --version
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fedora-${{ matrix.release }}
+          path: dist/*.rpm
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    needs: [deb, rpm]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Write the release notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # This version's section of CHANGELOG.md, without its heading.
+          awk -v v="$version" '
+            /^## / { if (found) exit; if (index($0, "## " v " ") == 1) { found = 1; next } }
+            found' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+          cat >> notes.md <<NOTES
+
+          ## Install
+
+          | Distribution | Package |
+          |---|---|
+          | Kubuntu / Ubuntu 26.04 LTS and 26.10 | \`immichksync_${version}_ubuntu-26.04_amd64.deb\` |
+          | Debian 13 | \`immichksync_${version}_debian-13_amd64.deb\` |
+          | Fedora 45 KDE | \`immichksync-${version}-1.fc45.x86_64.rpm\` |
+          | Fedora 44 KDE | \`immichksync-${version}-1.fc44.x86_64.rpm\` |
+
+          Download the package for your system, then install it with the package manager so
+          its dependencies come along:
+
+          \`\`\`bash
+          sudo apt install ./immichksync_${version}_ubuntu-26.04_amd64.deb   # Kubuntu, Debian
+          sudo dnf install ./immichksync-${version}-1.fc45.x86_64.rpm        # Fedora
+          \`\`\`
+
+          ImmichKSync then appears in the application menu. It runs in the system tray;
+          open Settings from the tray icon to connect it to your server.
+          NOTES
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/* \
+            --title "ImmichKSync ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md \
+            --verify-tag

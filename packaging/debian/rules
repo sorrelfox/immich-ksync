@@ -1,0 +1,11 @@
+#!/usr/bin/make -f
+# Upstream packaging, kept in packaging/debian and copied to debian/ by
+# packaging/build-deb.sh.
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+# The interface tests render the settings window, so they need a platform plugin
+# that works without a display.
+export QT_QPA_PLATFORM = offscreen
+
+%:
+	dh $@ --buildsystem=cmake+ninja
