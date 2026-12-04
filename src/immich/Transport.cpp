@@ -60,6 +60,54 @@ QString HttpResponse::suggestedFilename() const
 
 // MARK: - NetworkTransport
 
+namespace {
+
+/// The managers one thread holds, one for each transport that has sent from it.
+struct ThreadManagers {
+    struct Entry {
+        QNetworkAccessManager *manager = nullptr;
+        /// The transport's reset generation this manager's connections were made under.
+        int generation = 0;
+    };
+
+    ~ThreadManagers()
+    {
+        for (const Entry &entry : std::as_const(entries)) {
+            delete entry.manager;
+        }
+    }
+
+    QHash<quint64, Entry> entries;
+};
+
+/// Every thread's managers, deleted on that thread when it exits.
+///
+/// QThreadStorage rather than a hash keyed on the thread id: the transfer pools are
+/// created per cycle, so their threads die and the operating system hands the same ids
+/// to the next batch. A manager cached under a recycled id belongs to a thread that no
+/// longer exists — it has no event dispatcher, so `finished()` never arrives, the
+/// reply's own timeout never fires, and the request waits for ever.
+///
+/// One storage for the whole process, never one per transport. Destroying a
+/// QThreadStorage leaves what each thread stored in it behind, and Qt hands the freed
+/// slot to the next QThreadStorage created: a per-transport storage gave a new
+/// transport its predecessor's manager, with that transport's TLS settings and pooled
+/// connections, or a value of some other type entirely.
+QThreadStorage<ThreadManagers *> &threadManagers()
+{
+    static QThreadStorage<ThreadManagers *> storage;
+    return storage;
+}
+
+/// Never reused, unlike an address, so a new transport cannot pick up an old entry.
+quint64 nextTransportId()
+{
+    static QAtomicInteger<quint64> counter = 0;
+    return counter.fetchAndAddOrdered(1) + 1;
+}
+
+} // namespace
+
 class NetworkTransport::Private {
 public:
     explicit Private(TlsCertificateStore *certificates)
@@ -67,45 +115,49 @@ public:
     {
     }
 
-    /// This thread's manager.
-    ///
-    /// QThreadStorage rather than a hash keyed on the thread id: the transfer pools are
-    /// created per cycle, so their threads die and the operating system hands the same
-    /// ids to the next batch. A manager cached under a recycled id belongs to a thread
-    /// that no longer exists — it has no event dispatcher, so `finished()` never
-    /// arrives, the reply's own timeout never fires, and the request waits for ever.
-    /// QThreadStorage ties the manager's lifetime to the thread instead, and destroys
-    /// it there when the thread exits.
+    /// Frees this thread's manager. A transfer thread's manager goes with its thread.
+    ~Private()
+    {
+        QThreadStorage<ThreadManagers *> &storage = threadManagers();
+        if (storage.hasLocalData()) {
+            delete storage.localData()->entries.take(id).manager;
+        }
+    }
+
+    /// This thread's manager for this transport.
     QNetworkAccessManager *manager()
     {
-        if (!managers.hasLocalData()) {
-            auto *created = new QNetworkAccessManager();
-            created->setAutoDeleteReplies(false);
+        QThreadStorage<ThreadManagers *> &storage = threadManagers();
+        if (!storage.hasLocalData()) {
+            storage.setLocalData(new ThreadManagers);
+        }
+
+        ThreadManagers::Entry &entry = storage.localData()->entries[id];
+        if (!entry.manager) {
+            entry.manager = new QNetworkAccessManager();
+            entry.manager->setAutoDeleteReplies(false);
             // Our own retry policy sits above this, so failing fast and backing off
             // beats Qt silently waiting for connectivity.
-            created->setTransferTimeout(std::chrono::seconds(0));
-            managers.setLocalData(created);
-            generations.setLocalData(generation.loadAcquire());
+            entry.manager->setTransferTimeout(std::chrono::seconds(0));
+            entry.generation = generation.loadAcquire();
         }
 
         // A certificate changed since this thread last looked. Reaching into another
-        // thread's manager is what the old code could not do safely, so each thread
-        // drops its own pooled connections when it notices the bump.
+        // thread's manager is not safe, so each thread drops its own pooled
+        // connections when it notices the bump.
         const int current = generation.loadAcquire();
-        if (generations.localData() != current) {
-            managers.localData()->clearConnectionCache();
-            managers.localData()->clearAccessCache();
-            generations.setLocalData(current);
+        if (entry.generation != current) {
+            entry.manager->clearConnectionCache();
+            entry.manager->clearAccessCache();
+            entry.generation = current;
         }
-        return managers.localData();
+        return entry.manager;
     }
 
     void reset() { generation.fetchAndAddOrdered(1); }
 
+    const quint64 id = nextTransportId();
     TlsCertificateStore *certificates;
-    /// Owns one manager per thread and deletes it when that thread exits.
-    QThreadStorage<QNetworkAccessManager *> managers;
-    QThreadStorage<int> generations;
     QAtomicInt generation = 0;
     QAtomicInt cancelled = 0;
 };
