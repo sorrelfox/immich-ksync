@@ -25,7 +25,7 @@ jobs:
             kf6-kio-devel kf6-kwindowsystem-devel kf6-kiconthemes-devel \
             sqlite-devel openssl
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Regenerate certificate fixtures
         # Proves the fixture script still works, and keeps the committed fixtures from
@@ -41,9 +41,15 @@ jobs:
       - name: Test
         # The live-server and TLS suites skip themselves without their environment
         # variables, so the whole suite runs green with no server.
+        # The container's /tmp is on overlayfs, which the app rightly warns about as a sync
+        # folder; the checkout is bind-mounted from the runner's own disk, so temporary
+        # folders go there and the "ordinary folder" test sees an ordinary filesystem.
         env:
           QT_QPA_PLATFORM: offscreen
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          export TMPDIR="$GITHUB_WORKSPACE/.tmp"
+          mkdir -p "$TMPDIR"
+          ctest --test-dir build --output-on-failure
 
       - name: Mutual-TLS suite
         # The one test that proves a certificate reaches the wire rather than merely
